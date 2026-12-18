@@ -1,14 +1,20 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MMTIA | Traffic Data Management</title>
+
+  <!-- ArcGIS Maps SDK for JavaScript: provides ArcGIS OAuth user sign-in. -->
+  <link rel="stylesheet" href="https://js.arcgis.com/4.32/esri/themes/light/main.css">
+  <script src="https://js.arcgis.com/4.32/"></script>
+
   <style>
     :root {
-      --navy:#123451; --blue:#1769aa; --blue2:#eaf3fb; --bg:#f3f6fa;
-      --ink:#172b3a; --muted:#6b7c8f; --line:#e2e8f0; --white:#fff;
-      --green:#16845b; --red:#c43d4b; --amber:#a66b08; --shadow:0 12px 35px rgba(20,45,70,.10);
+      --navy:#123451; --blue:#1769aa; --bg:#f3f6fa; --ink:#172b3a;
+      --muted:#6b7c8f; --line:#e2e8f0; --white:#fff;
+      --green:#16845b; --red:#c43d4b; --amber:#a66b08;
+      --shadow:0 12px 35px rgba(20,45,70,.10);
     }
     *{box-sizing:border-box}
     body{margin:0;background:var(--bg);font-family:Inter,Segoe UI,Arial,sans-serif;color:var(--ink)}
@@ -17,20 +23,9 @@
     .brand{display:flex;align-items:center;gap:13px}
     .brand-mark{width:42px;height:42px;border-radius:12px;background:#ffffff20;display:grid;place-items:center;font-size:22px}
     h1{font-size:20px;margin:0 0 4px;font-weight:700}.subtitle{font-size:12px;color:#d2e3f0}
-    .secure-note{font-size:12px;color:#d2e3f0}
     main{max-width:1500px;margin:26px auto;padding:0 24px 40px}
-    .auth{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;box-shadow:var(--shadow);margin-bottom:20px}
-    .auth-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
-    .auth h2{font-size:15px;margin:0}.auth-fields{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
-    .field{display:flex;flex-direction:column;gap:6px;min-width:220px;flex:1}
-    label{font-size:12px;font-weight:650;color:#526579}
-    input,select,textarea{font:inherit;border:1px solid #d5dee8;border-radius:8px;padding:10px 11px;background:#fff;color:var(--ink);outline:none}
-    input:focus,select:focus,textarea:focus{border-color:#5b9bd0;box-shadow:0 0 0 3px #1769aa18}
-    button{border:0;border-radius:8px;padding:10px 15px;font-weight:650;cursor:pointer;transition:.15s}
-    button:disabled{opacity:.55;cursor:not-allowed}
-    .primary{background:var(--blue);color:#fff}.primary:hover{background:#10588f}
-    .secondary{background:#edf2f7;color:#29445c}.danger{background:#fff0f1;color:var(--red)}
-    .statusline{font-size:12px;color:var(--muted);margin-top:11px;min-height:16px}
+    .status-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 18px;box-shadow:var(--shadow);margin-bottom:18px}
+    .statusline{font-size:13px;color:var(--muted);min-height:18px}
     .statusline.error{color:var(--red)}.statusline.success{color:var(--green)}
     .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:20px 0}
     .stat{background:#fff;border:1px solid var(--line);border-radius:13px;padding:16px 18px}
@@ -40,6 +35,12 @@
     .panel-head{padding:18px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
     .panel-title{font-size:16px;font-weight:750}.panel-desc{font-size:12px;color:var(--muted);margin-top:4px}
     .tools{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+    input,select,textarea{font:inherit;border:1px solid #d5dee8;border-radius:8px;padding:10px 11px;background:#fff;color:var(--ink);outline:none}
+    input:focus,select:focus,textarea:focus{border-color:#5b9bd0;box-shadow:0 0 0 3px #1769aa18}
+    button{border:0;border-radius:8px;padding:10px 15px;font-weight:650;cursor:pointer;transition:.15s}
+    button:disabled{opacity:.55;cursor:not-allowed}
+    .primary{background:var(--blue);color:#fff}.primary:hover{background:#10588f}
+    .secondary{background:#edf2f7;color:#29445c}
     .search{min-width:260px}.filter{min-width:160px}
     .table-wrap{overflow:auto;max-height:66vh}
     table{border-collapse:collapse;width:100%;font-size:13px}
@@ -50,7 +51,6 @@
     .pill{display:inline-flex;align-items:center;border-radius:30px;padding:5px 9px;font-size:11px;font-weight:700}
     .pill.pending{background:#fff5df;color:#94620a}.pill.approved{background:#e4f6ed;color:#14754e}
     .pill.disapproved{background:#ffeaec;color:#b32f40}.pill.clarification{background:#eaf1ff;color:#315eaa}
-    .row-status{min-width:150px;padding:7px 9px;font-size:12px}
     .edit-btn{background:#eaf3fb;color:#145d96;padding:7px 11px;font-size:12px}
     .empty{padding:45px 20px;text-align:center;color:var(--muted)}
     .table-foot{display:flex;justify-content:space-between;align-items:center;padding:13px 18px;font-size:12px;color:var(--muted);gap:12px}
@@ -63,88 +63,137 @@
     .close{background:#f0f3f6;color:#53677a;font-size:18px;padding:5px 10px}
     .modal-body{padding:20px 23px}
     .edit-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-    .edit-grid .field{min-width:0}.field.full{grid-column:1/-1}
+    .field{display:flex;flex-direction:column;gap:6px;min-width:0}
+    label{font-size:12px;font-weight:650;color:#526579}
+    .field.full{grid-column:1/-1}
     textarea{min-height:82px;resize:vertical}
     .approval-box{grid-column:1/-1;background:#f5f9fc;border:1px solid #dce8f2;border-radius:11px;padding:15px;display:grid;grid-template-columns:1fr 1fr;gap:13px}
     .approval-box h3{grid-column:1/-1;margin:0;font-size:13px}
     .modal-actions{padding:15px 23px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center}
     .right-actions{display:flex;gap:8px}
     .hint{font-size:11px;color:var(--muted);line-height:1.45}
-    @media(max-width:760px){main{padding:0 12px}.topbar{padding:18px}.top-inner{align-items:flex-start}.secure-note{display:none}.stats{grid-template-columns:repeat(2,1fr)}.auth-fields{align-items:stretch}.auth-fields button{width:100%}.search{min-width:100%}.tools{width:100%}.tools input,.tools select{flex:1;min-width:130px}.edit-grid,.approval-box{grid-template-columns:1fr}.approval-box h3{grid-column:auto}.field.full{grid-column:auto}.modal-actions{align-items:stretch;flex-direction:column}.right-actions button{flex:1}}
+    .top-actions{display:flex;align-items:center;gap:10px}
+    @media(max-width:760px){
+      main{padding:0 12px}.topbar{padding:18px}.top-inner{align-items:flex-start}
+      .stats{grid-template-columns:repeat(2,1fr)}.search{min-width:100%}
+      .tools{width:100%}.tools input,.tools select{flex:1;min-width:130px}
+      .edit-grid,.approval-box{grid-template-columns:1fr}.approval-box h3,.field.full{grid-column:auto}
+      .modal-actions{align-items:stretch;flex-direction:column}.right-actions button{flex:1}
+    }
   </style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="top-inner">
-      <div class="brand">
-        <div class="brand-mark">▦</div>
-        <div><h1>MMTIA Traffic Data Management</h1><div class="subtitle">Metro Manila Traffic Information Application · Validation Workspace</div></div>
+<header class="topbar">
+  <div class="top-inner">
+    <div class="brand">
+      <div class="brand-mark">▦</div>
+      <div>
+        <h1>MMTIA Traffic Data Management</h1>
+        <div class="subtitle">Metro Manila Traffic Information Application · Admin Workspace</div>
       </div>
-      <div class="secure-note">ArcGIS Feature Service connection</div>
     </div>
-  </header>
-
-  <main>
-    <section class="auth">
-      <div class="auth-head"><h2>ArcGIS OAuth Authentication</h2><span class="hint">Connect using your existing application credentials</span></div>
-      <div class="auth-fields">
-        <div class="field"><label for="clientId">CLIENT ID</label><input id="clientId" autocomplete="off" placeholder="Enter Client ID"></div>
-        <div class="field"><label for="clientSecret">CLIENT SECRET</label><input id="clientSecret" type="password" autocomplete="off" placeholder="Enter Client Secret"></div>
-        <button class="primary" id="connectBtn" onclick="loadData()">Authenticate &amp; Load Data</button>
-      </div>
-      <div id="status" class="statusline">Waiting for credentials…</div>
-    </section>
-
-    <section class="stats">
-      <div class="stat"><div class="stat-label">TOTAL RECORDS</div><div class="stat-value" id="totalCount">—</div><div class="stat-sub">Records retrieved from feature layer</div></div>
-      <div class="stat"><div class="stat-label">FOR VALIDATION / PENDING</div><div class="stat-value" id="pendingCount">—</div><div class="stat-sub">Awaiting a validation decision</div></div>
-      <div class="stat"><div class="stat-label">APPROVED</div><div class="stat-value" id="approvedCount">—</div><div class="stat-sub">Validated records</div></div>
-      <div class="stat"><div class="stat-label">DISAPPROVED</div><div class="stat-value" id="disapprovedCount">—</div><div class="stat-sub">Records not accepted</div></div>
-    </section>
-
-    <section class="panel">
-      <div class="panel-head">
-        <div><div class="panel-title">Traffic Records</div><div class="panel-desc" id="tableDescription">Authenticate to retrieve feature-layer records.</div></div>
-        <div class="tools">
-          <input class="search" id="search" placeholder="Search records…" oninput="renderTable()">
-          <select class="filter" id="statusFilter" onchange="renderTable()">
-            <option value="">All approval statuses</option>
-            <option>For Validation</option><option>Under Review</option><option>Approved</option><option>Disapproved</option><option>For Clarification</option>
-          </select>
-          <button class="secondary" onclick="loadData(true)" id="refreshBtn" disabled>↻ Refresh</button>
-        </div>
-      </div>
-      <div class="table-wrap">
-        <table id="table"><thead></thead><tbody><tr><td class="empty">Authenticate to load traffic records.</td></tr></tbody></table>
-      </div>
-      <div class="table-foot"><span id="resultCount">No records loaded</span><div class="pager"><button class="secondary" id="prevBtn" onclick="changePage(-1)" disabled>Previous</button><span id="pageLabel">Page 1</span><button class="secondary" id="nextBtn" onclick="changePage(1)" disabled>Next</button></div></div>
-    </section>
-  </main>
-
-  <div class="modal-backdrop" id="editModal" onclick="backdropClose(event)">
-    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-      <div class="modal-head"><div><h2 id="modalTitle">Edit Traffic Record</h2><p id="modalSubtitle">Update record information and validation decision.</p></div><button class="close" onclick="closeModal()" aria-label="Close">×</button></div>
-      <div class="modal-body"><div class="edit-grid" id="editFields"></div></div>
-      <div class="modal-actions"><div class="hint" id="modalHint">Changes are saved to the connected ArcGIS Feature Layer.</div><div class="right-actions"><button class="secondary" onclick="closeModal()">Cancel</button><button class="primary" id="saveBtn" onclick="saveRecord()">Save Changes</button></div></div>
-    </section>
+    <div class="top-actions">
+      <span class="subtitle" id="userLabel">Checking ArcGIS sign-in…</span>
+      <button class="secondary" id="signInBtn" hidden>Sign in</button>
+      <button class="secondary" id="signOutBtn" hidden>Sign out</button>
+    </div>
   </div>
+</header>
+
+<main>
+  <section class="status-card">
+    <div id="status" class="statusline">Initializing ArcGIS authentication…</div>
+  </section>
+
+  <section class="stats">
+    <div class="stat"><div class="stat-label">TOTAL RECORDS</div><div class="stat-value" id="totalCount">—</div><div class="stat-sub">Records retrieved from feature layer</div></div>
+    <div class="stat"><div class="stat-label">FOR VALIDATION / PENDING</div><div class="stat-value" id="pendingCount">—</div><div class="stat-sub">Awaiting a validation decision</div></div>
+    <div class="stat"><div class="stat-label">APPROVED</div><div class="stat-value" id="approvedCount">—</div><div class="stat-sub">Validated records</div></div>
+    <div class="stat"><div class="stat-label">DISAPPROVED</div><div class="stat-value" id="disapprovedCount">—</div><div class="stat-sub">Records not accepted</div></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <div class="panel-title">Traffic Records</div>
+        <div class="panel-desc" id="tableDescription">Waiting for the selected dashboard record.</div>
+      </div>
+      <div class="tools">
+        <input class="search" id="search" placeholder="Search records…" oninput="renderTable()">
+        <select class="filter" id="statusFilter" onchange="renderTable()">
+          <option value="">All approval statuses</option>
+          <option>For Validation</option><option>Under Review</option><option>Approved</option><option>Disapproved</option><option>For Clarification</option>
+        </select>
+        <button class="secondary" onclick="loadData(true)" id="refreshBtn" disabled>↻ Refresh</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table id="table"><thead></thead><tbody><tr><td class="empty">Waiting for a selected record.</td></tr></tbody></table>
+    </div>
+    <div class="table-foot">
+      <span id="resultCount">No records loaded</span>
+      <div class="pager">
+        <button class="secondary" id="prevBtn" onclick="changePage(-1)" disabled>Previous</button>
+        <span id="pageLabel">Page 1</span>
+        <button class="secondary" id="nextBtn" onclick="changePage(1)" disabled>Next</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="modal-backdrop" id="editModal" onclick="backdropClose(event)">
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head">
+      <div><h2 id="modalTitle">Edit Traffic Record</h2><p id="modalSubtitle">Update record information and validation decision.</p></div>
+      <button class="close" onclick="closeModal()" aria-label="Close">×</button>
+    </div>
+    <div class="modal-body"><div class="edit-grid" id="editFields"></div></div>
+    <div class="modal-actions">
+      <div class="hint" id="modalHint">Changes are saved to the connected ArcGIS Feature Layer.</div>
+      <div class="right-actions">
+        <button class="secondary" onclick="closeModal()">Cancel</button>
+        <button class="primary" id="saveBtn" onclick="saveRecord()">Save Changes</button>
+      </div>
+    </div>
+  </section>
+</div>
 
 <script>
-  // Same Feature Service endpoint from the supplied HTML.
-  const LAYER = 'https://services1.arcgis.com/IwZZTMxZCmAmFYvF/arcgis/rest/services/service_da012a9c05f84cafa55177f936b76226/FeatureServer/0';
+  // IMPORTANT:
+  // 1. Replace YOUR_ARCGIS_OAUTH_CLIENT_ID with the OAuth user-authentication
+  //    Client ID created in ArcGIS Online.
+  // 2. Register this exact GitHub Pages origin/path as an OAuth redirect URL.
+  // 3. Do not put a Client Secret in this browser-side file.
+  const OAUTH_CLIENT_ID = "YOUR_ARCGIS_OAUTH_CLIENT_ID";
+  const PORTAL_URL = "https://www.arcgis.com";
+  const LAYER = "https://services1.arcgis.com/IwZZTMxZCmAmFYvF/arcgis/rest/services/service_da012a9c05f84cafa55177f936b76226/FeatureServer/0";
   const PAGE_SIZE = 100;
-  const STATUS_OPTIONS = ['For Validation', 'Approved', 'Disapproved', 'For Clarification', 'Under Review'];
-  const STATUS_CANDIDATES = ['ValidationStatus','ApprovalStatus','approval_status','validation_status','ReviewStatus','review_status','Status','status'];
-  const REMARK_CANDIDATES = ['ValidatorRemarks','Remarks','Comments','Comment','ValidationRemarks','validator_remarks','remarks'];
-  const IMPORTANT_HINTS = ['date','location','site','station','road','street','vehicle','volume','count','classification','direction','approach','intersection','barangay','city','district','survey','name','type'];
 
-  let records = [], metadata = null, objectIdField = 'OBJECTID', statusField = null, remarksField = null;
+  const STATUS_OPTIONS = ["For Validation", "Approved", "Disapproved", "For Clarification", "Under Review"];
+  const STATUS_CANDIDATES = ["ValidationStatus","ApprovalStatus","approval_status","validation_status","ReviewStatus","review_status","Status","status"];
+  const REMARK_CANDIDATES = ["ValidatorRemarks","Remarks","Comments","Comment","ValidationRemarks","validator_remarks","remarks"];
+  const IMPORTANT_HINTS = ["date","location","site","station","road","street","vehicle","volume","count","classification","direction","approach","intersection","barangay","city","district","survey","name","type"];
+
+  let records = [], metadata = null, objectIdField = "OBJECTID", statusField = null, remarksField = null;
   let displayFields = [], editableFields = [], currentRecord = null, page = 1, filteredRecords = [];
+  let arcgisToken = null, identityManager = null, oauthInfo = null;
+  let activeObjectId = null;
 
   const $ = id => document.getElementById(id);
-  const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const norm = value => String(value ?? '').trim().toLowerCase();
-  function setStatus(message, type='') { $('status').textContent = message; $('status').className = 'statusline ' + type; }
+  const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const norm = value => String(value ?? "").trim().toLowerCase();
+
+  function setStatus(message, type="") {
+    $("status").textContent = message;
+    $("status").className = "statusline " + type;
+  }
+
+  function getObjectIdFromUrl() {
+    const params = new URLSearchParams(window.location.search);
+    const value = params.get("objectId") || params.get("OBJECTID");
+    return value && /^\d+$/.test(value) ? value : null;
+  }
+
   function fieldByCandidates(fields, candidates) {
     for (const candidate of candidates) {
       const found = fields.find(f => f.name.toLowerCase() === candidate.toLowerCase());
@@ -152,228 +201,428 @@
     }
     return null;
   }
+
   function isSystemField(field) {
-    return field.type === 'esriFieldTypeOID' || field.type === 'esriFieldTypeGeometry' ||
+    return field.type === "esriFieldTypeOID" || field.type === "esriFieldTypeGeometry" ||
       /^(shape|globalid|created_user|created_date|last_edited_user|last_edited_date)$/i.test(field.name);
   }
-  function isEditableType(field) {
-    return !isSystemField(field) && !field.editable === false &&
-      ['esriFieldTypeString','esriFieldTypeInteger','esriFieldTypeSmallInteger','esriFieldTypeDouble','esriFieldTypeSingle','esriFieldTypeDate'].includes(field.type);
-  }
+
   function chooseDisplayFields(fields) {
-    const usable = fields.filter(f =>
-      !isSystemField(f) &&
-      !['start_time', 'end_time'].includes(f.name.toLowerCase())
-    );
-    const ranked = usable.map(f => ({field:f, score: IMPORTANT_HINTS.reduce((n,h) => n + (f.name.toLowerCase().includes(h) ? 2 : 0), 0)}))
-      .sort((a,b) => b.score-a.score);
+    const usable = fields.filter(f => !isSystemField(f) && !["start_time","end_time"].includes(f.name.toLowerCase()));
+    const ranked = usable.map(f => ({
+      field:f,
+      score:IMPORTANT_HINTS.reduce((n,h) => n + (f.name.toLowerCase().includes(h) ? 2 : 0), 0)
+    })).sort((a,b) => b.score-a.score);
     let chosen = ranked.filter(x => x.score > 0).slice(0,7).map(x => x.field.name);
-    if (chosen.length < 3) chosen = usable.slice(0, Math.min(6,usable.length)).map(f=>f.name);
+    if (chosen.length < 3) chosen = usable.slice(0,Math.min(6,usable.length)).map(f => f.name);
     if (statusField && !chosen.includes(statusField)) chosen.push(statusField);
     return chosen.slice(0,8);
   }
+
   async function arcgisRequest(url, params) {
-    const response = await fetch(url, {method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(params)});
+    const response = await fetch(url, {
+      method:"POST",
+      headers:{"Content-Type":"application/x-www-form-urlencoded"},
+      body:new URLSearchParams(params)
+    });
     const data = await response.json();
-    if (!response.ok || data.error) throw new Error(data.error?.message || `ArcGIS request failed (${response.status})`);
+    if (!response.ok || data.error) {
+      const message = data.error?.message || `ArcGIS request failed (${response.status})`;
+      throw new Error(message);
+    }
     return data;
   }
-  async function loadData(isRefresh=false) {
-    const clientId = $('clientId').value.trim(), clientSecret = $('clientSecret').value;
-    if (!clientId || !clientSecret) { setStatus('Enter both Client ID and Client Secret.','error'); return; }
-    $('connectBtn').disabled = true; $('refreshBtn').disabled = true;
-    setStatus('Authenticating with ArcGIS…');
-    try {
-      const tokenData = await arcgisRequest('https://www.arcgis.com/sharing/rest/oauth2/token', {
-        client_id:clientId, client_secret:clientSecret, grant_type:'client_credentials', f:'json'
-      });
-      if (!tokenData.access_token) throw new Error('No access token was returned by ArcGIS.');
-      window.arcgisToken = tokenData.access_token;
 
-      setStatus('Loading feature-layer definition…');
-      metadata = await arcgisRequest(LAYER, {f:'json', token:window.arcgisToken});
+  // ArcGIS OAuth: reuses an existing signed-in session when possible.
+  async function initializeOAuth() {
+    return new Promise((resolve, reject) => {
+      require(["esri/identity/OAuthInfo", "esri/identity/IdentityManager"], (OAuthInfo, esriId) => {
+        try {
+          if (!OAUTH_CLIENT_ID || OAUTH_CLIENT_ID === "YOUR_ARCGIS_OAUTH_CLIENT_ID") {
+            throw new Error("Add your ArcGIS OAuth Client ID in the OAUTH_CLIENT_ID setting in this HTML file.");
+          }
+          oauthInfo = new OAuthInfo({
+            appId: OAUTH_CLIENT_ID,
+            portalUrl: PORTAL_URL,
+            popup: true
+          });
+          esriId.registerOAuthInfos([oauthInfo]);
+          identityManager = esriId;
+          resolve();
+        } catch (error) {
+          reject(error);
+        }
+      }, reject);
+    });
+  }
+
+  async function authenticateArcGIS() {
+    if (!identityManager || !oauthInfo) await initializeOAuth();
+
+    const sharingUrl = PORTAL_URL + "/sharing";
+    try {
+      await identityManager.checkSignInStatus(sharingUrl);
+    } catch {
+      // Opens the ArcGIS sign-in/authorization popup if no usable session exists.
+      await identityManager.getCredential(sharingUrl);
+    }
+
+    const credential = identityManager.findCredential(sharingUrl);
+    if (!credential || !credential.token) throw new Error("ArcGIS did not return an access token.");
+
+    arcgisToken = credential.token;
+    $("userLabel").textContent = "ArcGIS account authenticated";
+    $("signInBtn").hidden = true;
+    $("signOutBtn").hidden = false;
+    return true;
+  }
+
+  async function signIn() {
+    try {
+      setStatus("Signing in to ArcGIS…");
+      await authenticateArcGIS();
+      await loadData();
+    } catch (error) {
+      setStatus("Authentication failed: " + error.message, "error");
+      $("userLabel").textContent = "Not authenticated";
+      $("signInBtn").hidden = false;
+    }
+  }
+
+  async function signOut() {
+    try {
+      if (identityManager) identityManager.destroyCredentials();
+      arcgisToken = null;
+      records = [];
+      renderTable();
+      $("userLabel").textContent = "Signed out";
+      $("signOutBtn").hidden = true;
+      $("signInBtn").hidden = false;
+      setStatus("You have signed out of this application.");
+    } catch (error) {
+      setStatus("Could not sign out: " + error.message, "error");
+    }
+  }
+
+  async function loadData(isRefresh=false) {
+    if (!arcgisToken) {
+      await signIn();
+      return;
+    }
+
+    activeObjectId = getObjectIdFromUrl();
+    if (!activeObjectId) {
+      records = [];
+      renderTable();
+      $("tableDescription").textContent = "Select a traffic record in the Dashboard to load it here.";
+      setStatus("Authenticated. Waiting for a selected dashboard record.");
+      return;
+    }
+
+    $("refreshBtn").disabled = true;
+    setStatus("Loading selected traffic record…");
+
+    try {
+      metadata = await arcgisRequest(LAYER, {f:"json", token:arcgisToken});
       const fields = metadata.fields || [];
-      if (!fields.length) throw new Error('The feature layer returned no field definitions. Check its access permissions.');
-      objectIdField = metadata.objectIdField || fields.find(f=>f.type==='esriFieldTypeOID')?.name || 'OBJECTID';
+      if (!fields.length) throw new Error("The feature layer returned no field definitions.");
+
+      objectIdField = metadata.objectIdField || fields.find(f => f.type === "esriFieldTypeOID")?.name || "OBJECTID";
       statusField = fieldByCandidates(fields, STATUS_CANDIDATES);
       remarksField = fieldByCandidates(fields, REMARK_CANDIDATES);
       displayFields = chooseDisplayFields(fields);
       editableFields = fields.filter(f => !isSystemField(f) && f.editable !== false &&
-        ['esriFieldTypeString','esriFieldTypeInteger','esriFieldTypeSmallInteger','esriFieldTypeDouble','esriFieldTypeSingle','esriFieldTypeDate'].includes(f.type));
+        ["esriFieldTypeString","esriFieldTypeInteger","esriFieldTypeSmallInteger","esriFieldTypeDouble","esriFieldTypeSingle","esriFieldTypeDate"].includes(f.type));
 
-      setStatus('Retrieving records…');
-      const all = [];
-      let offset = 0, exceeded = true;
-      while (exceeded) {
-        const data = await arcgisRequest(LAYER + '/query', {
-          where:'1=1', outFields:'*', returnGeometry:'false', resultOffset:String(offset),
-          resultRecordCount:String(PAGE_SIZE), orderByFields:objectIdField+' ASC', f:'json', token:window.arcgisToken
-        });
-        all.push(...(data.features || []));
-        exceeded = !!data.exceededTransferLimit;
-        offset += PAGE_SIZE;
-        setStatus(`Loaded ${all.length.toLocaleString()} records…`);
-        if (!data.features?.length) break;
-      }
-      records = all;
+      const data = await arcgisRequest(LAYER + "/query", {
+        where:`${objectIdField} = ${Number(activeObjectId)}`,
+        outFields:"*",
+        returnGeometry:"false",
+        resultRecordCount:"1",
+        f:"json",
+        token:arcgisToken
+      });
+
+      records = data.features || [];
       page = 1;
-      $('refreshBtn').disabled = false;
       renderTable();
-      const approvalNote = statusField ? `Approval field detected: ${statusField}.` : 'No approval-status field detected; status changes cannot be saved until a status field exists in the layer.';
-      setStatus(`Connected. ${records.length.toLocaleString()} records loaded. ${approvalNote}`, statusField ? 'success':'');
+
+      if (!records.length) {
+        setStatus(`No feature found for ${objectIdField} ${activeObjectId}. Check the Dashboard field parameter and layer permissions.`, "error");
+      } else {
+        $("tableDescription").textContent = `Selected Dashboard record · ${objectIdField}: ${activeObjectId}`;
+        setStatus(`Record ${activeObjectId} loaded.`, "success");
+      }
     } catch (error) {
-      setStatus('Error: ' + error.message,'error');
-      console.error(error);
+      setStatus("Error loading record: " + error.message, "error");
+      if (/token|credential|authorized|permission/i.test(error.message)) {
+        arcgisToken = null;
+        $("signInBtn").hidden = false;
+        $("userLabel").textContent = "Authentication required";
+      }
     } finally {
-      $('connectBtn').disabled = false;
-      $('refreshBtn').disabled = !window.arcgisToken;
+      $("refreshBtn").disabled = !arcgisToken;
     }
   }
-  function getStatus(attrs) { return statusField ? (attrs[statusField] || 'For Validation') : 'For Validation'; }
+
+  function getStatus(attrs) {
+    return statusField ? (attrs[statusField] || "For Validation") : "For Validation";
+  }
+
   function statusClass(value) {
-    const s=norm(value);
-    if(s==='approved') return 'approved';
-    if(s==='disapproved') return 'disapproved';
-    if(s.includes('clarification')) return 'clarification';
-    return 'pending';
+    const s = norm(value);
+    if (s === "approved") return "approved";
+    if (s === "disapproved") return "disapproved";
+    if (s.includes("clarification")) return "clarification";
+    return "pending";
   }
+
   function updateStats() {
-    const counts = {Pending:0, 'For Validation':0, Approved:0, Disapproved:0};
-    records.forEach(r=>{
-      const s=getStatus(r.attributes);
-      if (s === 'For Validation' || s === 'Pending') counts.Pending++;
-      else if (s === 'Approved') counts.Approved++;
-      else if (s === 'Disapproved') counts.Disapproved++;
+    const counts = {Pending:0, Approved:0, Disapproved:0};
+    records.forEach(r => {
+      const s = getStatus(r.attributes);
+      if (s === "For Validation" || s === "Pending") counts.Pending++;
+      else if (s === "Approved") counts.Approved++;
+      else if (s === "Disapproved") counts.Disapproved++;
     });
-    $('totalCount').textContent=records.length.toLocaleString();
-    $('pendingCount').textContent=counts.Pending.toLocaleString();
-    $('approvedCount').textContent=counts.Approved.toLocaleString();
-    $('disapprovedCount').textContent=counts.Disapproved.toLocaleString();
+    $("totalCount").textContent = records.length.toLocaleString();
+    $("pendingCount").textContent = counts.Pending.toLocaleString();
+    $("approvedCount").textContent = counts.Approved.toLocaleString();
+    $("disapprovedCount").textContent = counts.Disapproved.toLocaleString();
   }
+
   function renderTable() {
-    const head=document.querySelector('#table thead'), body=document.querySelector('#table tbody');
-    head.innerHTML=''; body.innerHTML='';
+    const head = document.querySelector("#table thead");
+    const body = document.querySelector("#table tbody");
+    head.innerHTML = "";
+    body.innerHTML = "";
     updateStats();
-    const term=norm($('search').value), statusFilter=$('statusFilter').value;
-    filteredRecords=records.filter(feature=>{
-      const attrs=feature.attributes||{};
-      const matchesSearch=!term || Object.values(attrs).some(v=>norm(v).includes(term));
-      const matchesStatus=!statusFilter || getStatus(attrs)===statusFilter;
+
+    const term = norm($("search").value);
+    const statusFilter = $("statusFilter").value;
+    filteredRecords = records.filter(feature => {
+      const attrs = feature.attributes || {};
+      const matchesSearch = !term || Object.values(attrs).some(v => norm(v).includes(term));
+      const matchesStatus = !statusFilter || getStatus(attrs) === statusFilter;
       return matchesSearch && matchesStatus;
     });
-    const header=document.createElement('tr');
-    const labels=[...displayFields,'Approval Status',''];
-    labels.forEach(label=>{const th=document.createElement('th');th.textContent=label===' '?'Action':label;header.appendChild(th);});
+
+    const labels = [...displayFields, "Approval Status", "Action"];
+    const header = document.createElement("tr");
+    labels.forEach(label => {
+      const th = document.createElement("th");
+      th.textContent = label;
+      header.appendChild(th);
+    });
     head.appendChild(header);
-    const pages=Math.max(1,Math.ceil(filteredRecords.length/PAGE_SIZE));
-    page=Math.min(page,pages);
-    const start=(page-1)*PAGE_SIZE, shown=filteredRecords.slice(start,start+PAGE_SIZE);
-    if(!shown.length){body.innerHTML='<tr><td colspan="'+labels.length+'" class="empty">No matching records found.</td></tr>';}
-    shown.forEach(feature=>{
-      const attrs=feature.attributes||{}, tr=document.createElement('tr');
-      displayFields.forEach(field=>{
-        const td=document.createElement('td');
-        let value=attrs[field];
-        const fieldMeta=metadata.fields.find(f=>f.name===field);
-        // Display ArcGIS date fields as readable Philippine dates.
-        // start_time and end_time are intentionally omitted from the table.
-        if (value !== null && value !== undefined && value !== '' &&
-            fieldMeta?.type === 'esriFieldTypeDate') {
-          value = new Date(Number(value)).toLocaleDateString('en-PH', {
-            timeZone: 'Asia/Manila',
-            year: 'numeric',
-            month: 'short',
-            day: '2-digit'
+
+    const pages = Math.max(1, Math.ceil(filteredRecords.length / PAGE_SIZE));
+    page = Math.min(page, pages);
+    const shown = filteredRecords.slice((page-1)*PAGE_SIZE, page*PAGE_SIZE);
+
+    if (!shown.length) {
+      body.innerHTML = `<tr><td colspan="${labels.length}" class="empty">${
+        activeObjectId ? "No matching record found." : "Select a traffic record in the Dashboard to begin."
+      }</td></tr>`;
+    }
+
+    shown.forEach(feature => {
+      const attrs = feature.attributes || {};
+      const tr = document.createElement("tr");
+      displayFields.forEach(field => {
+        const td = document.createElement("td");
+        let value = attrs[field];
+        const fieldMeta = metadata.fields.find(f => f.name === field);
+        if (value !== null && value !== undefined && value !== "" && fieldMeta?.type === "esriFieldTypeDate") {
+          value = new Date(Number(value)).toLocaleDateString("en-PH", {
+            timeZone:"Asia/Manila", year:"numeric", month:"short", day:"2-digit"
           });
         }
-        td.textContent=value ?? '—';
-        if(field===objectIdField) td.className='record-id';
+        td.textContent = value ?? "—";
+        if (field === objectIdField) td.className = "record-id";
         tr.appendChild(td);
       });
-      const statusTd=document.createElement('td');
-      const pill=document.createElement('span');pill.className='pill '+statusClass(getStatus(attrs));pill.textContent=getStatus(attrs);statusTd.appendChild(pill);tr.appendChild(statusTd);
-      const actionTd=document.createElement('td'), edit=document.createElement('button');
-      edit.className='edit-btn';edit.textContent='Edit';edit.onclick=()=>openModal(feature);actionTd.appendChild(edit);tr.appendChild(actionTd);
+
+      const statusTd = document.createElement("td");
+      const pill = document.createElement("span");
+      pill.className = "pill " + statusClass(getStatus(attrs));
+      pill.textContent = getStatus(attrs);
+      statusTd.appendChild(pill);
+      tr.appendChild(statusTd);
+
+      const actionTd = document.createElement("td");
+      const edit = document.createElement("button");
+      edit.className = "edit-btn";
+      edit.textContent = "Edit";
+      edit.onclick = () => openModal(feature);
+      actionTd.appendChild(edit);
+      tr.appendChild(actionTd);
       body.appendChild(tr);
     });
-    $('resultCount').textContent=filteredRecords.length.toLocaleString()+' matching records';
-    $('pageLabel').textContent=`Page ${page} of ${pages}`;
-    $('prevBtn').disabled=page<=1;$('nextBtn').disabled=page>=pages;
-    $('tableDescription').textContent=`Showing selected key fields · ${records.length.toLocaleString()} records loaded`;
+
+    $("resultCount").textContent = filteredRecords.length.toLocaleString() + " matching records";
+    $("pageLabel").textContent = `Page ${page} of ${pages}`;
+    $("prevBtn").disabled = page <= 1;
+    $("nextBtn").disabled = page >= pages;
+    if (activeObjectId) $("tableDescription").textContent = `Selected Dashboard record · ${objectIdField}: ${activeObjectId}`;
   }
-  function changePage(delta){page+=delta;renderTable();}
+
+  function changePage(delta) { page += delta; renderTable(); }
+
   function openModal(feature) {
-    currentRecord=feature;
-    const attrs=feature.attributes||{};
-    $('modalTitle').textContent='Edit Traffic Record';
-    $('modalSubtitle').textContent=`Record ${attrs[objectIdField] ?? ''} · Update details and validation decision`;
-    const container=$('editFields');container.innerHTML='';
-    editableFields.forEach(field=>{
-      if(field.name===statusField || field.name===remarksField) return;
-      const wrap=document.createElement('div');wrap.className='field';
-      const label=document.createElement('label');label.textContent=field.alias || field.name;wrap.appendChild(label);
+    currentRecord = feature;
+    const attrs = feature.attributes || {};
+    $("modalTitle").textContent = "Edit Traffic Record";
+    $("modalSubtitle").textContent = `Record ${attrs[objectIdField] ?? ""} · Update details and validation decision`;
+    const container = $("editFields");
+    container.innerHTML = "";
+
+    editableFields.forEach(field => {
+      if (field.name === statusField || field.name === remarksField) return;
+      const wrap = document.createElement("div");
+      wrap.className = "field";
+      const label = document.createElement("label");
+      label.textContent = field.alias || field.name;
+      wrap.appendChild(label);
+
       let input;
-      if(field.type==='esriFieldTypeString' && (field.length||0)>180){input=document.createElement('textarea');}
-      else {input=document.createElement('input');input.type=field.type==='esriFieldTypeDate'?'datetime-local':'text';}
-      input.dataset.field=field.name;
-      input.value=field.type==='esriFieldTypeDate' && attrs[field.name] ? new Date(attrs[field.name]).toISOString().slice(0,16) : (attrs[field.name] ?? '');
-      if(['esriFieldTypeInteger','esriFieldTypeSmallInteger','esriFieldTypeDouble','esriFieldTypeSingle'].includes(field.type)) input.inputMode='decimal';
-      wrap.appendChild(input);container.appendChild(wrap);
+      if (field.type === "esriFieldTypeString" && (field.length || 0) > 180) {
+        input = document.createElement("textarea");
+      } else {
+        input = document.createElement("input");
+        input.type = field.type === "esriFieldTypeDate" ? "datetime-local" : "text";
+      }
+      input.dataset.field = field.name;
+      input.value = field.type === "esriFieldTypeDate" && attrs[field.name]
+        ? new Date(attrs[field.name]).toISOString().slice(0,16)
+        : (attrs[field.name] ?? "");
+      if (["esriFieldTypeInteger","esriFieldTypeSmallInteger","esriFieldTypeDouble","esriFieldTypeSingle"].includes(field.type)) {
+        input.inputMode = "decimal";
+      }
+      wrap.appendChild(input);
+      container.appendChild(wrap);
     });
-    const approval=document.createElement('div');approval.className='approval-box';
-    const heading=document.createElement('h3');heading.textContent='Validation Decision';approval.appendChild(heading);
-    const statusWrap=document.createElement('div');statusWrap.className='field';
-    const statusLabel=document.createElement('label');statusLabel.textContent='APPROVAL STATUS';statusWrap.appendChild(statusLabel);
-    const statusSelect=document.createElement('select');statusSelect.id='modalStatus';
-    STATUS_OPTIONS.forEach(value=>{const o=document.createElement('option');o.value=value;o.textContent=value;statusSelect.appendChild(o);});
-    statusSelect.value=STATUS_OPTIONS.includes(getStatus(attrs))?getStatus(attrs):'For Validation';
-    if(!statusField){statusSelect.disabled=true;statusSelect.title='Add an approval status field to the feature layer to save this value.';}
-    statusWrap.appendChild(statusSelect);approval.appendChild(statusWrap);
-    const remarksWrap=document.createElement('div');remarksWrap.className='field';
-    const remarksLabel=document.createElement('label');remarksLabel.textContent='VALIDATOR REMARKS';remarksWrap.appendChild(remarksLabel);
-    const remarks=document.createElement('textarea');remarks.id='modalRemarks';remarks.placeholder='Add a comment or reason for this decision…';remarks.value=remarksField?(attrs[remarksField]||''):'';remarks.disabled=!remarksField;
-    remarksWrap.appendChild(remarks);approval.appendChild(remarksWrap);
+
+    const approval = document.createElement("div");
+    approval.className = "approval-box";
+    const heading = document.createElement("h3");
+    heading.textContent = "Validation Decision";
+    approval.appendChild(heading);
+
+    const statusWrap = document.createElement("div");
+    statusWrap.className = "field";
+    const statusLabel = document.createElement("label");
+    statusLabel.textContent = "APPROVAL STATUS";
+    statusWrap.appendChild(statusLabel);
+
+    const statusSelect = document.createElement("select");
+    statusSelect.id = "modalStatus";
+    STATUS_OPTIONS.forEach(value => {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = value;
+      statusSelect.appendChild(option);
+    });
+    statusSelect.value = STATUS_OPTIONS.includes(getStatus(attrs)) ? getStatus(attrs) : "For Validation";
+    if (!statusField) {
+      statusSelect.disabled = true;
+      statusSelect.title = "Add an approval status field to the feature layer to save this value.";
+    }
+    statusWrap.appendChild(statusSelect);
+    approval.appendChild(statusWrap);
+
+    const remarksWrap = document.createElement("div");
+    remarksWrap.className = "field";
+    const remarksLabel = document.createElement("label");
+    remarksLabel.textContent = "VALIDATOR REMARKS";
+    remarksWrap.appendChild(remarksLabel);
+
+    const remarks = document.createElement("textarea");
+    remarks.id = "modalRemarks";
+    remarks.placeholder = "Add a comment or reason for this decision…";
+    remarks.value = remarksField ? (attrs[remarksField] || "") : "";
+    remarks.disabled = !remarksField;
+    remarksWrap.appendChild(remarks);
+    approval.appendChild(remarksWrap);
     container.appendChild(approval);
-    $('modalHint').textContent=statusField?'Edit the available attributes and select a validation status.':'The layer has no recognized approval-status field. Add one to the layer before saving approval decisions.';
-    $('editModal').classList.add('open');
+
+    $("modalHint").textContent = statusField
+      ? "Edit the available attributes and select a validation status."
+      : "The layer has no recognized approval-status field. Add one before saving approval decisions.";
+    $("editModal").classList.add("open");
   }
-  function closeModal(){$('editModal').classList.remove('open');currentRecord=null;}
-  function backdropClose(event){if(event.target===$('editModal'))closeModal();}
+
+  function closeModal() {
+    $("editModal").classList.remove("open");
+    currentRecord = null;
+  }
+
+  function backdropClose(event) {
+    if (event.target === $("editModal")) closeModal();
+  }
+
   function collectEdits() {
-    const attrs={};
-    document.querySelectorAll('#editFields [data-field]').forEach(input=>{
-      const field=editableFields.find(f=>f.name===input.dataset.field);
-      let value=input.value;
-      if(field.type==='esriFieldTypeDate') value=value?new Date(value).getTime():null;
-      else if(['esriFieldTypeInteger','esriFieldTypeSmallInteger'].includes(field.type)) value=value===''?null:Number.parseInt(value,10);
-      else if(['esriFieldTypeDouble','esriFieldTypeSingle'].includes(field.type)) value=value===''?null:Number(value);
-      attrs[field.name]=value;
+    const attrs = {};
+    document.querySelectorAll("#editFields [data-field]").forEach(input => {
+      const field = editableFields.find(f => f.name === input.dataset.field);
+      let value = input.value;
+      if (field.type === "esriFieldTypeDate") value = value ? new Date(value).getTime() : null;
+      else if (["esriFieldTypeInteger","esriFieldTypeSmallInteger"].includes(field.type)) value = value === "" ? null : Number.parseInt(value,10);
+      else if (["esriFieldTypeDouble","esriFieldTypeSingle"].includes(field.type)) value = value === "" ? null : Number(value);
+      attrs[field.name] = value;
     });
-    attrs[objectIdField]=currentRecord.attributes[objectIdField];
-    if(statusField) attrs[statusField]=$('modalStatus').value;
-    if(remarksField) attrs[remarksField]=$('modalRemarks').value;
+    attrs[objectIdField] = currentRecord.attributes[objectIdField];
+    if (statusField) attrs[statusField] = $("modalStatus").value;
+    if (remarksField) attrs[remarksField] = $("modalRemarks").value;
     return attrs;
   }
+
   async function saveRecord() {
-    if(!currentRecord || !window.arcgisToken) return;
-    if(!statusField){alert('This feature layer does not have a recognized approval-status field. Add a field such as ValidationStatus or ApprovalStatus, then reconnect.');return;}
-    const button=$('saveBtn');button.disabled=true;button.textContent='Saving…';
+    if (!currentRecord || !arcgisToken) return;
+    if (!statusField) {
+      alert("This feature layer does not have a recognized approval-status field. Add a field such as ValidationStatus or ApprovalStatus, then reconnect.");
+      return;
+    }
+
+    const button = $("saveBtn");
+    button.disabled = true;
+    button.textContent = "Saving…";
+
     try {
-      const updates=[{attributes:collectEdits()}];
-      const result=await arcgisRequest(LAYER+'/applyEdits',{
-        f:'json',token:window.arcgisToken,updates:JSON.stringify(updates)
+      const updates = [{attributes:collectEdits()}];
+      const result = await arcgisRequest(LAYER + "/applyEdits", {
+        f:"json",
+        token:arcgisToken,
+        updates:JSON.stringify(updates)
       });
-      const editResult=result.updateResults?.[0];
-      if(!editResult?.success) throw new Error(editResult?.error?.description || 'ArcGIS did not confirm the update.');
-      const id=currentRecord.attributes[objectIdField];
-      const index=records.findIndex(r=>r.attributes[objectIdField]===id);
-      if(index>=0) records[index].attributes={...records[index].attributes,...updates[0].attributes};
-      closeModal();renderTable();setStatus(`Record ${id} successfully updated.`,'success');
-    } catch(error) {alert('Could not save changes: '+error.message);console.error(error);}
-    finally {button.disabled=false;button.textContent='Save Changes';}
+      const editResult = result.updateResults?.[0];
+      if (!editResult?.success) throw new Error(editResult?.error?.description || "ArcGIS did not confirm the update.");
+
+      const id = currentRecord.attributes[objectIdField];
+      const index = records.findIndex(r => r.attributes[objectIdField] === id);
+      if (index >= 0) records[index].attributes = {...records[index].attributes, ...updates[0].attributes};
+
+      closeModal();
+      renderTable();
+      setStatus(`Record ${id} successfully updated.`, "success");
+    } catch (error) {
+      alert("Could not save changes: " + error.message);
+      console.error(error);
+    } finally {
+      button.disabled = false;
+      button.textContent = "Save Changes";
+    }
   }
-  $('search').addEventListener('keydown',e=>{if(e.key==='Enter'){page=1;renderTable();}});
-  $('statusFilter').addEventListener('change',()=>{page=1;renderTable();});
+
+  $("signInBtn").addEventListener("click", signIn);
+  $("signOutBtn").addEventListener("click", signOut);
+  $("search").addEventListener("keydown", e => {
+    if (e.key === "Enter") { page = 1; renderTable(); }
+  });
+
+  // When Dashboard changes the selected feature and reloads the iframe URL,
+  // the objectId query parameter changes and the selected feature is loaded.
+  window.addEventListener("load", signIn);
 </script>
 </body>
 </html>
