@@ -33,8 +33,21 @@
     .compact-meta{min-width:0}
     .compact-title{font-size:13px;font-weight:750;color:var(--navy);margin-bottom:5px}
     .compact-detail{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .compact-status{display:inline-flex;margin-top:6px}
-    .compact-edit{flex:0 0 auto;white-space:nowrap}
+    .compact-controls{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+    .compact-status-select{min-width:170px;font-size:12px;padding:8px 10px}
+    .compact-edit{width:36px;height:36px;padding:0;display:grid;place-items:center;
+      font-size:19px;line-height:1;background:#eaf3fb;color:#145d96}
+    .compact-savebar{display:none;align-items:center;justify-content:flex-end;gap:12px;
+      padding:9px 18px;margin:0 18px 10px;background:#f5f9fc;border:1px solid #dce8f2;
+      border-radius:10px}
+    .compact-savebar.visible{display:flex}
+    .compact-savehint{font-size:11px;color:var(--muted);margin-right:auto}
+    .compact-savebtn{min-width:110px}
+    @media(max-width:760px){
+      .compact-editor{align-items:flex-start;flex-direction:column}
+      .compact-controls{width:100%}.compact-status-select{flex:1;min-width:0}
+      .compact-savebar{margin:0 10px 8px}
+    }
     body{overflow-x:hidden}
     main{margin:8px auto;padding:0 10px 8px}
     .topbar{padding:10px 14px}
@@ -143,10 +156,22 @@
     <div class="compact-meta">
       <div class="compact-title" id="compactTitle">Selected survey site</div>
       <div class="compact-detail" id="compactDetail">Loading selected record…</div>
-      <div id="compactStatus" class="compact-status"></div>
+      </div>
+    <div class="compact-controls">
+      <select class="compact-status-select" id="compactStatusSelect" aria-label="Approval status" disabled>
+        <option>For Validation</option>
+        <option>Under Review</option>
+        <option>Approved</option>
+        <option>Disapproved</option>
+        <option>For Clarification</option>
+      </select>
+      <button class="compact-edit" id="compactEditBtn" type="button" title="Edit record details" aria-label="Edit record details" disabled>✎</button>
     </div>
-    <button class="primary compact-edit" id="compactEditBtn" disabled>Edit Selected Record</button>
   </section>
+  <div class="compact-savebar" id="compactSaveBar">
+    <span class="compact-savehint" id="compactSaveHint">Status changed. Save to apply this decision.</span>
+    <button class="primary compact-savebtn" id="saveStatusBtn" type="button" onclick="saveStatusChange()">Save</button>
+  </div>
   <section class="panel">
     <div class="panel-head">
       <div>
@@ -208,6 +233,7 @@
   let displayFields = [], editableFields = [], currentRecord = null, page = 1, filteredRecords = [];
   let arcgisToken = null, identityManager = null, oauthInfo = null;
   let activeObjectId = null;
+  let pendingStatusValue = null;
 
   const $ = id => document.getElementById(id);
   const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -242,6 +268,8 @@
     activeObjectId = null;
     records = [];
     currentRecord = null;
+    pendingStatusValue = null;
+    if ($("compactSaveBar")) $("compactSaveBar").classList.remove("visible");
     closeModal();
     renderTable();
     hideWorkspace();
@@ -427,13 +455,19 @@
         .join("  ·  ");
       if ($("compactDetail")) $("compactDetail").textContent = details || `Object ID: ${attrs[objectIdField] ?? activeObjectId ?? "—"}`;
       const status = getStatus(attrs);
-      if ($("compactStatus")) $("compactStatus").innerHTML = `<span class="pill ${statusClass(status)}">${esc(status)}</span>`;
+      const statusSelect = $("compactStatusSelect");
+      if (statusSelect) {
+        statusSelect.disabled = !statusField;
+        statusSelect.value = pendingStatusValue ?? status;
+      }
       compact.classList.add("visible");
       editButton.disabled = false;
       editButton.onclick = () => openModal(feature);
     } else {
       compact.classList.remove("visible");
       editButton.disabled = true;
+      pendingStatusValue = null;
+      if ($("compactSaveBar")) $("compactSaveBar").classList.remove("visible");
       if ($("compactDetail")) $("compactDetail").textContent = "Select a record from the Survey Sites list to open its validation workspace.";
     }
 
@@ -493,6 +527,55 @@
   }
 
   function changePage(delta) { page += delta; renderTable(); }
+
+  function handleCompactStatusChange() {
+    if (!records.length || !statusField) return;
+    const selected = $("compactStatusSelect").value;
+    const current = getStatus(records[0].attributes || {});
+    pendingStatusValue = selected === current ? null : selected;
+    $("compactSaveBar").classList.toggle("visible", pendingStatusValue !== null);
+    if ($("compactSaveHint")) {
+      $("compactSaveHint").textContent = pendingStatusValue
+        ? `New status: ${pendingStatusValue}. Save to apply this decision.`
+        : "No unsaved status changes.";
+    }
+  }
+
+  async function saveStatusChange() {
+    if (!records.length || !statusField || !pendingStatusValue || !arcgisToken) return;
+    const button = $("saveStatusBtn");
+    button.disabled = true;
+    button.textContent = "Saving…";
+    try {
+      const feature = records[0];
+      const id = feature.attributes[objectIdField];
+      const attributes = {
+        [objectIdField]: id,
+        [statusField]: pendingStatusValue
+      };
+      const result = await arcgisRequest(LAYER + "/applyEdits", {
+        f: "json",
+        token: arcgisToken,
+        updates: JSON.stringify([{attributes}])
+      });
+      const editResult = result.updateResults?.[0];
+      if (!editResult?.success) {
+        throw new Error(editResult?.error?.description || "ArcGIS did not confirm the status update.");
+      }
+      feature.attributes[statusField] = pendingStatusValue;
+      const savedStatus = pendingStatusValue;
+      pendingStatusValue = null;
+      $("compactSaveBar").classList.remove("visible");
+      $("compactStatusSelect").value = savedStatus;
+      setStatus(`Record ${id} status updated to ${savedStatus}.`, "success");
+    } catch (error) {
+      console.error("MMTIA status update failed:", error);
+      alert("Could not save status: " + error.message);
+    } finally {
+      button.disabled = false;
+      button.textContent = "Save";
+    }
+  }
 
   function openModal(feature) {
     currentRecord=feature;
@@ -578,6 +661,7 @@
     await signIn();
   }
 
+  $("compactStatusSelect").addEventListener("change", handleCompactStatusChange);
   $("signInBtn").addEventListener("click",signIn);
   $("signOutBtn").addEventListener("click",signOut);
   $("search").addEventListener("keydown",e=>{if(e.key==="Enter"){page=1;renderTable();}});
@@ -592,7 +676,7 @@
     if(nextObjectId!==lastObjectId){
       lastObjectId=nextObjectId;
       if(nextObjectId){showWorkspace();if(arcgisToken)loadData();else signIn();}
-      else{records=[];activeObjectId=null;renderTable();hideWorkspace();}
+      else{records=[];activeObjectId=null;pendingStatusValue=null;if($("compactSaveBar"))$("compactSaveBar").classList.remove("visible");renderTable();hideWorkspace();}
     }
   },500);
 </script>
