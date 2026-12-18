@@ -25,6 +25,7 @@
     .statusline{font-size:12px;color:var(--muted);min-height:16px}
     .statusline.error{color:var(--red)}.statusline.success{color:var(--green)}
     .stats,.panel{display:none !important}
+    .topbar,.status-card{display:none !important}
     .compact-editor{display:none;background:#fff;border:1px solid var(--line);border-radius:12px;
       box-shadow:var(--shadow);padding:13px 16px;margin:10px 18px;align-items:center;
       justify-content:space-between;gap:14px;min-height:82px}
@@ -39,10 +40,10 @@
     .topbar{padding:10px 14px}
     .brand-mark{width:30px;height:30px}
     h1{font-size:15px}
-    .status-card{padding:7px 11px;margin:0 10px 6px;box-shadow:none}
-    .statusline{font-size:10px}
+    .topbar,.status-card{display:none !important}
+    main{margin:0 auto;padding:0 8px 8px}
     .top-actions .subtitle{display:none}
-    #closeWorkspace{padding:6px 9px}
+    #closeWorkspace{display:none}
     .statusline{font-size:11px;min-height:14px}
     .stat{background:#fff;border:1px solid var(--line);border-radius:11px;padding:12px 15px}
     .stat-label{font-size:11px;color:var(--muted);margin-bottom:5px}.stat-value{font-size:22px;font-weight:750;letter-spacing:-.5px}
@@ -113,7 +114,7 @@
 <body class="waiting-selection">
 <div id="selectionPrompt" role="status" aria-live="polite">
   <strong>MMTIA Traffic Data Management</strong>
-  <span id="selectionPromptText">Select a survey site from the Dashboard List to open its validation workspace.</span>
+  <span id="selectionPromptText">Select a record from the Survey Sites list to open its validation workspace.</span>
 </div>
 
 <header class="topbar">
@@ -377,7 +378,7 @@
       if (!records.length) {
         setStatus(`No feature found for ${objectIdField} ${activeObjectId}. Check the Dashboard field parameter and layer permissions.`, "error");
       } else {
-        $("tableDescription").textContent = `Selected Dashboard record · ${objectIdField}: ${activeObjectId}`;
+        if ($("tableDescription")) $("tableDescription").textContent = `Selected Dashboard record · ${objectIdField}: ${activeObjectId}`;
         setStatus(`Record ${activeObjectId} loaded.`, "success");
       }
     } catch (error) {
@@ -401,23 +402,15 @@
   }
 
   function updateStats() {
-    const counts = {Pending:0, Approved:0, Disapproved:0};
-    records.forEach(r => {
-      const s = getStatus(r.attributes);
-      if (s === "For Validation" || s === "Pending") counts.Pending++;
-      else if (s === "Approved") counts.Approved++;
-      else if (s === "Disapproved") counts.Disapproved++;
-    });
-    $("totalCount").textContent = records.length.toLocaleString();
-    $("pendingCount").textContent = counts.Pending.toLocaleString();
-    $("approvedCount").textContent = counts.Approved.toLocaleString();
-    $("disapprovedCount").textContent = counts.Disapproved.toLocaleString();
+    // Summary KPIs are already displayed by the ArcGIS Dashboard.
+    // Keep this function intentionally empty; the embedded editor only handles
+    // the currently selected record.
   }
 
   function renderTable() {
     const compact = $("compactEditor");
     const editButton = $("compactEditBtn");
-    if (records.length && records[0]) {
+    if (records.length && records[0] && metadata) {
       const feature = records[0];
       const attrs = feature.attributes || {};
       const siteField = metadata?.fields?.find(f => /site.?name|survey.?site|intersection.?name/i.test(f.name));
@@ -492,7 +485,7 @@
     $("resultCount").textContent=filteredRecords.length.toLocaleString()+" matching records";
     $("pageLabel").textContent=`Page ${page} of ${pages}`;
     $("prevBtn").disabled=page<=1; $("nextBtn").disabled=page>=pages;
-    if (activeObjectId) $("tableDescription").textContent=`Selected Dashboard record · ${objectIdField}: ${activeObjectId}`;
+    if (activeObjectId && $("tableDescription")) $("tableDescription").textContent=`Selected Dashboard record · ${objectIdField}: ${activeObjectId}`;
   }
 
   function changePage(delta) { page += delta; renderTable(); }
