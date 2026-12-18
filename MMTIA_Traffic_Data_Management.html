@@ -214,8 +214,10 @@
   const norm = value => String(value ?? "").trim().toLowerCase();
 
   function setStatus(message, type="") {
-    $("status").textContent = message;
-    $("status").className = "statusline " + type;
+    const statusEl = $("status");
+    if (!statusEl) return;
+    statusEl.textContent = message;
+    statusEl.className = "statusline " + type;
   }
 
   function getObjectIdFromUrl() {
@@ -308,7 +310,7 @@
     const credential = identityManager.findCredential(sharingUrl);
     if (!credential || !credential.token) throw new Error("ArcGIS did not return an access token.");
     arcgisToken = credential.token;
-    $("userLabel").textContent = "ArcGIS account authenticated";
+    if ($("userLabel")) $("userLabel").textContent = "ArcGIS account authenticated";
     $("signInBtn").hidden = true;
     $("signOutBtn").hidden = false;
     return true;
@@ -321,7 +323,7 @@
       await loadData();
     } catch (error) {
       setStatus("Authentication failed: " + error.message, "error");
-      $("userLabel").textContent = "Not authenticated";
+      if ($("userLabel")) $("userLabel").textContent = "Not authenticated";
       $("signInBtn").hidden = false;
     }
   }
@@ -332,7 +334,7 @@
       arcgisToken = null;
       records = [];
       renderTable();
-      $("userLabel").textContent = "Signed out";
+      if ($("userLabel")) $("userLabel").textContent = "Signed out";
       $("signOutBtn").hidden = true;
       $("signInBtn").hidden = false;
       setStatus("You have signed out of this application.");
@@ -382,11 +384,12 @@
         setStatus(`Record ${activeObjectId} loaded.`, "success");
       }
     } catch (error) {
-      setStatus("Error loading record: " + error.message, "error");
+      console.error("MMTIA selected-record load failed:", error);
+      setStatus("Error loading selected record: " + error.message, "error");
       if (/token|credential|authorized|permission/i.test(error.message)) {
         arcgisToken = null;
         $("signInBtn").hidden = false;
-        $("userLabel").textContent = "Authentication required";
+        if ($("userLabel")) $("userLabel").textContent = "Authentication required";
       }
     } finally { $("refreshBtn").disabled = !arcgisToken; }
   }
@@ -409,28 +412,29 @@
 
   function renderTable() {
     const compact = $("compactEditor");
+    if (!compact) return;
     const editButton = $("compactEditBtn");
     if (records.length && records[0] && metadata) {
       const feature = records[0];
       const attrs = feature.attributes || {};
       const siteField = metadata?.fields?.find(f => /site.?name|survey.?site|intersection.?name/i.test(f.name));
       const siteName = siteField ? attrs[siteField.name] : null;
-      $("compactTitle").textContent = siteName || `Survey record ${attrs[objectIdField] ?? activeObjectId ?? ""}`;
+      if ($("compactTitle")) $("compactTitle").textContent = siteName || `Survey record ${attrs[objectIdField] ?? activeObjectId ?? ""}`;
       const details = displayFields
         .filter(field => field !== statusField)
         .slice(0, 3)
         .map(field => `${metadata?.fields?.find(f => f.name === field)?.alias || field}: ${attrs[field] ?? "—"}`)
         .join("  ·  ");
-      $("compactDetail").textContent = details || `Object ID: ${attrs[objectIdField] ?? activeObjectId ?? "—"}`;
+      if ($("compactDetail")) $("compactDetail").textContent = details || `Object ID: ${attrs[objectIdField] ?? activeObjectId ?? "—"}`;
       const status = getStatus(attrs);
-      $("compactStatus").innerHTML = `<span class="pill ${statusClass(status)}">${esc(status)}</span>`;
+      if ($("compactStatus")) $("compactStatus").innerHTML = `<span class="pill ${statusClass(status)}">${esc(status)}</span>`;
       compact.classList.add("visible");
       editButton.disabled = false;
       editButton.onclick = () => openModal(feature);
     } else {
       compact.classList.remove("visible");
       editButton.disabled = true;
-      $("compactDetail").textContent = "Select a survey site from the Dashboard List.";
+      if ($("compactDetail")) $("compactDetail").textContent = "Select a record from the Survey Sites list to open its validation workspace.";
     }
 
     const head = document.querySelector("#table thead");
@@ -482,8 +486,8 @@
       actionTd.appendChild(edit); tr.appendChild(actionTd); body.appendChild(tr);
     });
 
-    $("resultCount").textContent=filteredRecords.length.toLocaleString()+" matching records";
-    $("pageLabel").textContent=`Page ${page} of ${pages}`;
+    if ($("resultCount")) $("resultCount").textContent=filteredRecords.length.toLocaleString()+" matching records";
+    if ($("pageLabel")) $("pageLabel").textContent=`Page ${page} of ${pages}`;
     $("prevBtn").disabled=page<=1; $("nextBtn").disabled=page>=pages;
     if (activeObjectId && $("tableDescription")) $("tableDescription").textContent=`Selected Dashboard record · ${objectIdField}: ${activeObjectId}`;
   }
@@ -527,7 +531,7 @@
     remarks.value=remarksField?(attrs[remarksField]||""):"";remarks.disabled=!remarksField;
     remarksWrap.appendChild(remarks);approval.appendChild(remarksWrap);container.appendChild(approval);
 
-    $("modalHint").textContent=statusField?"Edit the available attributes and select a validation status.":"The layer has no recognized approval-status field. Add one before saving approval decisions.";
+    if ($("modalHint")) $("modalHint").textContent=statusField?"Edit the available attributes and select a validation status.":"The layer has no recognized approval-status field. Add one before saving approval decisions.";
     $("editModal").classList.add("open");
   }
 
