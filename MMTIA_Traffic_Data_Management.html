@@ -27,10 +27,15 @@
     .stats,.panel{display:none !important}
     .topbar,.status-card{display:none !important}
     .compact-editor{display:none;background:#fff;border:1px solid var(--line);border-radius:12px;
-      box-shadow:var(--shadow);padding:13px 16px;margin:10px 18px;align-items:center;
-      justify-content:space-between;gap:14px;min-height:82px}
+      box-shadow:var(--shadow);padding:13px 16px;margin:10px 18px;
+      align-items:center;justify-content:space-between;gap:18px;min-height:82px;width:auto}
     .compact-editor.visible{display:flex}
-    .compact-meta{min-width:0}
+    .compact-meta{min-width:0;flex:1 1 auto}
+    .compact-controls{display:flex;align-items:center;justify-content:flex-end;gap:10px;
+      flex:0 0 auto;margin-left:auto}
+    .compact-status-select{display:block !important;visibility:visible !important;
+      min-width:190px;width:190px;font-size:12px;padding:9px 11px;background:#fff}
+    .compact-edit{flex:0 0 38px}
     .compact-title{font-size:13px;font-weight:750;color:var(--navy);margin-bottom:5px}
     .compact-detail{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .compact-controls{display:flex;align-items:center;gap:8px;flex:0 0 auto}
@@ -44,8 +49,9 @@
     .compact-savehint{font-size:11px;color:var(--muted);margin-right:auto}
     .compact-savebtn{min-width:110px}
     @media(max-width:760px){
-      .compact-editor{align-items:flex-start;flex-direction:column}
-      .compact-controls{width:100%}.compact-status-select{flex:1;min-width:0}
+      .compact-editor{align-items:center;flex-direction:row;gap:8px;padding:10px}
+      .compact-controls{width:auto;flex:0 0 auto;margin-left:auto}
+      .compact-status-select{width:155px;min-width:155px;flex:0 0 155px}
       .compact-savebar{margin:0 10px 8px}
     }
     body{overflow-x:hidden}
@@ -390,8 +396,12 @@
       if (!fields.length) throw new Error("The feature layer returned no field definitions.");
 
       objectIdField = metadata.objectIdField || fields.find(f => f.type === "esriFieldTypeOID")?.name || "OBJECTID";
-      statusField = fieldByCandidates(fields, STATUS_CANDIDATES);
-      remarksField = fieldByCandidates(fields, REMARK_CANDIDATES);
+      statusField = fieldByCandidates(fields, STATUS_CANDIDATES) ||
+        (fields.find(f => /status|approval|validation/i.test(`${f.name} ${f.alias || ""}`) &&
+          f.type === "esriFieldTypeString") || {}).name || null;
+      remarksField = fieldByCandidates(fields, REMARK_CANDIDATES) ||
+        (fields.find(f => /remark|comment/i.test(`${f.name} ${f.alias || ""}`) &&
+          f.type === "esriFieldTypeString") || {}).name || null;
       displayFields = chooseDisplayFields(fields);
       editableFields = fields.filter(f => !isSystemField(f) && f.editable !== false &&
         ["esriFieldTypeString","esriFieldTypeInteger","esriFieldTypeSmallInteger","esriFieldTypeDouble","esriFieldTypeSingle","esriFieldTypeDate"].includes(f.type));
@@ -457,8 +467,12 @@
       const status = getStatus(attrs);
       const statusSelect = $("compactStatusSelect");
       if (statusSelect) {
-        statusSelect.disabled = !statusField;
-        statusSelect.value = pendingStatusValue ?? status;
+        statusSelect.disabled = false;
+        statusSelect.title = statusField
+          ? "Choose a validation status, then click Save."
+          : "No approval/status field was detected in the feature layer.";
+        statusSelect.value = STATUS_OPTIONS.includes(pendingStatusValue ?? status)
+          ? (pendingStatusValue ?? status) : "For Validation";
       }
       compact.classList.add("visible");
       editButton.disabled = false;
@@ -529,7 +543,11 @@
   function changePage(delta) { page += delta; renderTable(); }
 
   function handleCompactStatusChange() {
-    if (!records.length || !statusField) return;
+    if (!records.length) return;
+    if (!statusField) {
+      alert("A status field was not detected in the ArcGIS layer. Please check the layer field name or tell me its exact field name so I can connect the dropdown.");
+      return;
+    }
     const selected = $("compactStatusSelect").value;
     const current = getStatus(records[0].attributes || {});
     pendingStatusValue = selected === current ? null : selected;
